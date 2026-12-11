@@ -7,7 +7,7 @@
   const SAVE_DELAY = 15000;    // save to storage at most every 15s
   const MAX_LISTED = 25;       // max members printed in the reply
 
-  let VoiceStateStore, UserStore, ChannelStore, GuildStore, GuildMemberStore;
+  let VoiceStateStore, UserStore, ChannelStore, GuildStore, GuildMemberStore, UserProfileStore;
   let FluxDispatcher, messageUtil;
   let memory = {};             // { userId: { current, last, touched } }
   let unregisterCmd = null;
@@ -209,6 +209,32 @@
 
   /* ---------- report ---------- */
 
+  // Servers you share with the user (only what the app has loaded)
+  function mutualServers(userId) {
+    const found = {};
+    try {
+      const guilds = GuildStore.getGuilds() || {};
+      for (const gid in guilds) {
+        try {
+          if (GuildMemberStore.isMember(gid, userId)) found[gid] = guilds[gid].name || gid;
+        } catch (e) {}
+      }
+    } catch (e) {}
+    try {
+      const list = UserProfileStore && UserProfileStore.getMutualGuilds
+        ? UserProfileStore.getMutualGuilds(userId) : null;
+      (list || []).forEach(function (m) {
+        const g = (m && m.guild) || m || {};
+        const gid = g.id || (m && m.guildId);
+        if (!gid || found[gid]) return;
+        let name = g.name;
+        if (!name) { try { name = GuildStore.getGuild(gid).name; } catch (e) {} }
+        found[gid] = name || gid;
+      });
+    } catch (e) {}
+    return Object.keys(found).map(function (id) { return { id: id, name: found[id] }; });
+  }
+
   function roomBlock(room) {
     const lines = [];
     lines.push("🔊 **Channel:** " + room.channelName);
@@ -240,8 +266,10 @@
     if (!state) {
       lines.push("User is not in any voice channel you can see.");
       if (rec.last && rec.last.leftAt) {
-        lines.push("⬅️ **Left voice " + ago(rec.last.leftAt) + "** — " +
-          rec.last.channelName + " (" + rec.last.guildName + ")");
+        lines.push("⬅️ **Left voice:** " + fmtTime(rec.last.leftAt) + " (" + ago(rec.last.leftAt) + ")" +
+          " — " + rec.last.channelName + " (" + rec.last.guildName + ")");
+      } else {
+        lines.push("No leave time recorded: the plugin has not seen this user in voice yet.");
       }
     } else {
       const info = channelInfo(state.channelId, state.guildId);
@@ -264,6 +292,16 @@
       if (members.length > MAX_LISTED) {
         lines.push("…and " + (members.length - MAX_LISTED) + " more");
       }
+    }
+
+    const mutual = mutualServers(userId);
+    lines.push("");
+    if (mutual.length) {
+      const names = mutual.slice(0, 15).map(function (m) { return m.name; }).join("، ");
+      lines.push("🤝 **Mutual servers (" + mutual.length + "):** " + names +
+        (mutual.length > 15 ? " …" : ""));
+    } else {
+      lines.push("🤝 **Mutual servers:** none found (open his profile once, then run /find again).");
     }
 
     lines.push("");
@@ -335,6 +373,7 @@
         ChannelStore = findStore("ChannelStore");
         GuildStore = findStore("GuildStore");
         GuildMemberStore = findStore("GuildMemberStore");
+        UserProfileStore = findStore("UserProfileStore");
         FluxDispatcher = (metro.common && metro.common.FluxDispatcher) ||
           metro.findByProps("subscribe", "dispatch");
         messageUtil = metro.findByProps("sendBotMessage");
