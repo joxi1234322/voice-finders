@@ -4,5 +4,6 @@
   "authors": [
     { "name": "YourName", "id": "000000000000000000" }
   ],
-  "main": "index.js"
+  "main": "index.js",
+  "hash": "voicefinder-1"
 }
