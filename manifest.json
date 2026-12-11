@@ -1,9 +1,9 @@
 {
   "name": "Voice Finder",
-  "description": "Adds /find user:ID to show which voice channel a user is in, who is with them, their status, a join link, and their last voice room.",
+  "description": "Adds /find user:ID to show which voice channel a user is in, who is with them, their status, a join link, and their last voice room. By Noir&Cfno.",
   "authors": [
-    { "name": "YourName", "id": "000000000000000000" }
+    { "name": "Noir&Cfno" }
   ],
   "main": "index.js",
-  "hash": "voicefinder-2"
+  "hash": "voicefinder-3"
 }
